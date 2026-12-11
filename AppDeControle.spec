@@ -1,18 +1,25 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Gere com:  pyinstaller PetShopControl.spec
 import os
+from PyInstaller.utils.hooks import collect_submodules
 
 datas = [('ui/assets', 'ui/assets')]
-# Só a configuração PÚBLICA do Firebase vai no executável (nunca chave de serviço/.env).
 if os.path.exists('config/firebase_public.json'):
     datas.append(('config/firebase_public.json', 'config'))
 
+hiddenimports = ['keyring.backends.Windows'] + collect_submodules('ui')
+
 a = Analysis(
     ['main.py'],
-    pathex=[],
+    pathex=['.'],
     binaries=[],
     datas=datas,
-    hiddenimports=['keyring.backends.Windows'],
+    hiddenimports=[
+        'keyring.backends.Windows',
+        'ui.codigo_recuperacao',
+        'ui.login',
+        'ui.menu',
+        'ui.util',
+    ],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

@@ -132,9 +132,7 @@ class PainelAdmin(QDialog):
         self.txt_nota.clear()
         QApplication.clipboard().setText(formatado)
         self._carregar()
-        QMessageBox.information(self, "Código gerado", f"Copiado para a área de transferência:
-
-{formatado}")
+        QMessageBox.information(self, "Código gerado", f"Copiado para a área de transferência:{formatado}")
 
     def _carregar(self):
         self.tabela.setRowCount(0)

@@ -101,5 +101,4 @@ class DialogoCodigoRecuperacao(QDialog):
             return
         crypto.exportar_arquivo_recuperacao(arq, self.email, self.uid, self.chave)
         self.chk_confirmo.setChecked(True)
-        QMessageBox.information(self, "Salvo", f"Arquivo de chave salvo em:
-{arq}")
+        QMessageBox.information(self, "Salvo", f"Arquivo de chave salvo em:\n{arq}")

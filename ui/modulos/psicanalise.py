@@ -293,14 +293,12 @@ class ModuloPsicanaliseWidget(QWidget):
             return
         caminho = res[0]
         if not os.path.exists(caminho):
-            QMessageBox.warning(self, "Arquivo não encontrado", f"Arquivo não localizado em:
-{caminho}")
+            QMessageBox.warning(self, "Arquivo não encontrado", f"Arquivo não localizado em:{caminho}")
             return
         if hasattr(os, "startfile"):
             os.startfile(caminho)
         else:
-            QMessageBox.information(self, "Comprovante", f"Arquivo salvo em:
-{caminho}")
+            QMessageBox.information(self, "Comprovante", f"Arquivo salvo em:{caminho}")
 
     def marcar_sessao_realizada(self):
         row = self.tabela_sessoes.currentRow()

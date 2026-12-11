@@ -128,11 +128,8 @@ class TelaLogin(QDialog):
         resp = QMessageBox.question(
             self,
             "Chave de Criptografia Necessária",
-            "Sua senha foi redefinida ou você está em um novo aparelho.
-
-"
-            "Deseja selecionar seu Arquivo de Chave (.json) agora?
-"
+            "Sua senha foi redefinida ou você está em um novo aparelho."
+            "Deseja selecionar seu Arquivo de Chave (.json) agora?"
             "(Clique em 'Não' para digitar o código de recuperação manualmente.)",
         )
         origem = ""

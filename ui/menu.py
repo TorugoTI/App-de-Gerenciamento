@@ -116,8 +116,7 @@ class MenuPrincipalWindow(QMainWindow):
         self.layout_sidebar.addWidget(self.cb_seletor_sistema)
 
         if self.modo_demo:
-            lbl_demo = QLabel("MODO DEMONSTRAÇÃO
-(Troque de sistema acima)")
+            lbl_demo = QLabel("MODO DEMONSTRAÇÃO(Troque de sistema acima)")
             lbl_demo.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl_demo.setStyleSheet("color: #BA3C2A; font-weight: bold; font-size: 10px; border: none;")
             self.layout_sidebar.addWidget(lbl_demo)

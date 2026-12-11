@@ -1,9 +1,7 @@
 import logging
 import os
 import sys
-
 from PyQt6.QtWidgets import QApplication, QMessageBox
-
 from core import keystore
 from core.backup import ServicoBackup
 from core.config import ConfigAusente, VERSAO_APP, carregar_config

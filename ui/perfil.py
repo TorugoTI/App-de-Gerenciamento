@@ -222,9 +222,7 @@ class TelaPerfil(QWidget):
 
     def _mostrar_codigo(self):
         codigo = crypto.chave_para_codigo(self.sessao.perfil.chave)
-        QMessageBox.information(self, "Código de recuperação exclusivo", f"Guarde este código em local seguro:
-
-{codigo}")
+        QMessageBox.information(self, "Código de recuperação exclusivo", f"Guarde este código em local seguro:{codigo}")
 
     def _exportar_chave(self):
         arq, _ = QFileDialog.getSaveFileName(
@@ -233,8 +231,7 @@ class TelaPerfil(QWidget):
         if not arq:
             return
         crypto.exportar_arquivo_recuperacao(arq, self.sessao.email, self.sessao.uid, self.sessao.perfil.chave)
-        QMessageBox.information(self, "Exportado", f"Arquivo de chave salvo com segurança em:
-{arq}")
+        QMessageBox.information(self, "Exportado", f"Arquivo de chave salvo com segurança em:{arq}")
 
     def _alterar_senha(self):
         atual, ok = QInputDialog.getText(self, "Alterar senha", "Senha atual:", QLineEdit.EchoMode.Password)
@@ -337,5 +334,4 @@ class TelaPerfil(QWidget):
     def _backup_local(self):
         pasta = pasta_backups_locais(self.sessao.uid)
         destino = self.banco.backup_local(pasta)
-        QMessageBox.information(self, "Cópia salva", f"Backup local salvo em:
-{destino}")
+        QMessageBox.information(self, "Cópia salva", f"Backup local salvo em:{destino}")
