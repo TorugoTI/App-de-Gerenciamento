@@ -1,0 +1,2 @@
+# Ferramenta do administrador (só no seu computador)
+firebase-admin>=6.5

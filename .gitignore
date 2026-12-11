@@ -1,0 +1,26 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+venv/
+.venv/
+env/
+build/
+dist/
+
+# Segredos, chaves e bancos locais (nunca versionar)
+.env
+*.env
+config/firebase_public.json
+config/firebase-key.json
+*admin-key*.json
+*serviceAccount*.json
+*.db
+*.db.migrado
+*.antes_restauracao
+*.sqlite3
+chave.key
+estado.json
+*.recuperacao.txt
+
+.DS_Store
+Thumbs.db

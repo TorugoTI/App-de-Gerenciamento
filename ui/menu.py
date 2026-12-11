@@ -1,0 +1,305 @@
+"""Janela principal do sistema multi-módulos."""
+from __future__ import annotations
+
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QFont
+from PyQt6.QtWidgets import (
+    QComboBox,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from core import sync_p2p
+from core.config import MODULOS_DISPONIVEIS
+from core.paths import caminho_banco
+from core.sessao import Sessao
+from data.database import BancoDeDados
+from ui.cadastro_central import CadastroCentralWidget
+from ui.components import COR_CARD_BEGE, COR_FUNDO_CREME, COR_TEXTO_ESCURO
+from ui.dashboard import DashboardWidget
+from ui.estoque import EstoqueWidget
+from ui.financeiro import FinanceiroWidget
+from ui.gerenciamento_cadastros import GerenciamentoCadastrosWidget
+from ui.modulos.pessoal import ModuloPessoalWidget
+from ui.modulos.pilates import ModuloPilatesWidget
+from ui.modulos.psicanalise import ModuloPsicanaliseWidget
+from ui.perfil import TelaPerfil
+
+
+class MenuPrincipalWindow(QMainWindow):
+    sair_da_conta = pyqtSignal()
+
+    def __init__(self, sessao: Sessao | None = None, modo_demo: bool = False):
+        super().__init__()
+        self.sessao = sessao
+        self.modo_demo = modo_demo
+        self.modulo_atual = sessao.modulo_ativo if sessao else "petshop"
+        self.bancos_por_modulo: dict[str, BancoDeDados] = {}
+        self.servidor_p2p: sync_p2p.ServidorSyncP2P | None = None
+
+        self.setWindowTitle("Sistema de Gestão Multi-Negócios")
+        self.resize(1240, 740)
+        self.setStyleSheet(f"background-color: {COR_FUNDO_CREME};")
+
+        self.banco = self._obter_banco(self.modulo_atual)
+        self._iniciar_servidor_p2p()
+
+        widget_central = QWidget()
+        self.setCentralWidget(widget_central)
+        self.layout_principal = QHBoxLayout(widget_central)
+        self.layout_principal.setContentsMargins(0, 0, 0, 0)
+        self.layout_principal.setSpacing(0)
+
+        self.criar_menu_lateral()
+
+        self.area_conteudo = QStackedWidget()
+        self.layout_principal.addWidget(self.area_conteudo)
+
+        self.montar_telas_modulo()
+
+    def _obter_banco(self, modulo: str) -> BancoDeDados:
+        if modulo not in self.bancos_por_modulo:
+            if self.modo_demo or self.sessao is None:
+                self.bancos_por_modulo[modulo] = BancoDeDados(modo_demonstracao=True, modulo=modulo)
+            else:
+                self.bancos_por_modulo[modulo] = BancoDeDados(caminho=caminho_banco(self.sessao.uid, modulo), modulo=modulo)
+        return self.bancos_por_modulo[modulo]
+
+    def _iniciar_servidor_p2p(self):
+        if self.servidor_p2p:
+            self.servidor_p2p.parar()
+            self.servidor_p2p = None
+        if self.sessao and not self.modo_demo:
+            try:
+                self.servidor_p2p = sync_p2p.ServidorSyncP2P(
+                    uid=self.sessao.uid,
+                    modulo=self.modulo_atual,
+                    chave_cliente=self.sessao.perfil.chave,
+                    obter_snapshot_fn=lambda: self.banco.exportar_snapshot(),
+                    aplicar_snapshot_fn=self._receber_snapshot_p2p,
+                )
+                self.servidor_p2p.iniciar()
+            except OSError:
+                self.servidor_p2p = None
+
+    def _receber_snapshot_p2p(self, dados: bytes):
+        self.banco.restaurar_de_bytes(dados)
+        self.recarregar_telas()
+
+    def criar_menu_lateral(self):
+        self.sidebar = QFrame()
+        self.sidebar.setFixedWidth(250)
+        self.sidebar.setStyleSheet(f"background-color: {COR_CARD_BEGE}; border-right: 1px solid #D1C7BD;")
+        self.layout_sidebar = QVBoxLayout(self.sidebar)
+        self.layout_sidebar.setContentsMargins(15, 22, 15, 22)
+        self.layout_sidebar.setSpacing(10)
+
+        lbl_logo = QLabel("GESTÃO MULTI")
+        lbl_logo.setFont(QFont("Arial", 16, QFont.Weight.Bold))
+        lbl_logo.setStyleSheet(f"color: {COR_TEXTO_ESCURO}; border: none;")
+        lbl_logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.layout_sidebar.addWidget(lbl_logo)
+
+        # Seletor de Sistema / Módulo (aparece no modo demo ou quando o cliente tem 2+ sistemas)
+        self.cb_seletor_sistema = QComboBox()
+        self.cb_seletor_sistema.setStyleSheet(
+            "background: white; color: #3A3530; font-weight: bold; padding: 7px; border: 1px solid #8CA485; border-radius: 6px;"
+        )
+        self._atualizar_opcoes_sistemas()
+        self.cb_seletor_sistema.currentIndexChanged.connect(self._trocar_sistema)
+        self.layout_sidebar.addWidget(self.cb_seletor_sistema)
+
+        if self.modo_demo:
+            lbl_demo = QLabel("MODO DEMONSTRAÇÃO
+(Troque de sistema acima)")
+            lbl_demo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl_demo.setStyleSheet("color: #BA3C2A; font-weight: bold; font-size: 10px; border: none;")
+            self.layout_sidebar.addWidget(lbl_demo)
+        elif self.sessao is not None:
+            lbl_email = QLabel(self.sessao.email)
+            lbl_email.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl_email.setStyleSheet("color: #5C534E; font-size: 10px; border: none;")
+            self.layout_sidebar.addWidget(lbl_email)
+
+        self.layout_sidebar.addSpacing(10)
+
+        self.container_botoes_nav = QVBoxLayout()
+        self.container_botoes_nav.setSpacing(8)
+        self.layout_sidebar.addLayout(self.container_botoes_nav)
+        self.layout_sidebar.addStretch()
+
+        if self.sessao is not None:
+            self.btn_perfil = QPushButton("👤  Conta, Sistemas & Backup")
+            self.btn_perfil.setStyleSheet(self.estilo_botao_menu(False))
+            self.btn_perfil.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.btn_perfil.clicked.connect(self._abrir_perfil)
+            self.layout_sidebar.addWidget(self.btn_perfil)
+
+        self.layout_principal.addWidget(self.sidebar)
+
+    def _atualizar_opcoes_sistemas(self):
+        self.cb_seletor_sistema.blockSignals(True)
+        self.cb_seletor_sistema.clear()
+        if self.modo_demo or self.sessao is None:
+            mods = list(MODULOS_DISPONIVEIS.keys())
+        else:
+            mods = self.sessao.perfil.modulos_habilitados
+        for m in mods:
+            self.cb_seletor_sistema.addItem(MODULOS_DISPONIVEIS.get(m, m), m)
+        idx = self.cb_seletor_sistema.findData(self.modulo_atual)
+        if idx >= 0:
+            self.cb_seletor_sistema.setCurrentIndex(idx)
+        self.cb_seletor_sistema.setVisible(len(mods) > 1 or self.modo_demo)
+        self.cb_seletor_sistema.blockSignals(False)
+
+    def _trocar_sistema(self):
+        novo_mod = self.cb_seletor_sistema.currentData()
+        if not novo_mod or novo_mod == self.modulo_atual:
+            return
+        self.modulo_atual = novo_mod
+        self.banco = self._obter_banco(novo_mod)
+        if self.sessao:
+            self.sessao.modulo_ativo = novo_mod
+            self.sessao.backup.modulo = novo_mod
+        self._iniciar_servidor_p2p()
+        self.montar_telas_modulo()
+
+    def montar_telas_modulo(self):
+        while self.area_conteudo.count():
+            w = self.area_conteudo.widget(0)
+            self.area_conteudo.removeWidget(w)
+            w.deleteLater()
+
+        while self.container_botoes_nav.count():
+            item = self.container_botoes_nav.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+
+        self.botoes_nav: list[QPushButton] = []
+
+        if self.modulo_atual == "petshop":
+            self.tela_dashboard = DashboardWidget(self.banco)
+            self.tela_cadastros = CadastroCentralWidget(self.banco)
+            self.tela_gerenciamento = GerenciamentoCadastrosWidget(self.banco)
+            self.tela_estoque = EstoqueWidget(self.banco)
+            self.tela_financeiro = FinanceiroWidget(self.banco)
+
+            telas = [
+                ("🏠  Início & Agenda", self.tela_dashboard),
+                ("➕  Novo Cadastro", self.tela_cadastros),
+                ("📋  Gerenciar Cadastros", self.tela_gerenciamento),
+                ("📦  Estoque & Produtos", self.tela_estoque),
+                ("💰  Financeiro & Gastos", self.tela_financeiro),
+            ]
+        elif self.modulo_atual == "psicanalise":
+            self.tela_mod = ModuloPsicanaliseWidget(self.banco, self.sessao)
+            telas = [("🛋️  Clínica & Sessões", self.tela_mod)]
+        elif self.modulo_atual == "pilates":
+            self.tela_mod = ModuloPilatesWidget(self.banco, self.sessao)
+            telas = [("🧘  Estúdio de Pilates", self.tela_mod)]
+        elif self.modulo_atual == "pessoal":
+            self.tela_mod = ModuloPessoalWidget(self.banco, self.sessao)
+            telas = [("💼  Contador Pessoal", self.tela_mod)]
+        else:
+            self.tela_dashboard = DashboardWidget(self.banco)
+            telas = [("🏠  Início", self.tela_dashboard)]
+
+        for idx, (rotulo, widget) in enumerate(telas):
+            self.area_conteudo.addWidget(widget)
+            btn = QPushButton(rotulo)
+            btn.setStyleSheet(self.estilo_botao_menu(idx == 0))
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda checked=False, i=idx: self.mudar_tela(i))
+            self.container_botoes_nav.addWidget(btn)
+            self.botoes_nav.append(btn)
+
+        if self.sessao is not None:
+            self.tela_perfil = TelaPerfil(self.sessao, self.banco)
+            self.tela_perfil.banco_restaurado.connect(self.recarregar_telas)
+            self.tela_perfil.sair_solicitado.connect(self.sair_da_conta.emit)
+            self.tela_perfil.modulos_atualizados.connect(self._atualizar_opcoes_sistemas)
+            self.area_conteudo.addWidget(self.tela_perfil)
+
+        self.mudar_tela(0)
+
+    def _abrir_perfil(self):
+        if self.sessao is None:
+            return
+        idx_perfil = self.area_conteudo.count() - 1
+        self.area_conteudo.setCurrentIndex(idx_perfil)
+        for btn in self.botoes_nav:
+            btn.setStyleSheet(self.estilo_botao_menu(False))
+        self.btn_perfil.setStyleSheet(self.estilo_botao_menu(True))
+
+    def estilo_botao_menu(self, ativo: bool) -> str:
+        if ativo:
+            return f"""
+                QPushButton {{
+                    background-color: #8CA485;
+                    color: {COR_TEXTO_ESCURO};
+                    font-weight: bold;
+                    font-size: 13px;
+                    text-align: left;
+                    padding: 12px 15px;
+                    border-radius: 6px;
+                    border: none;
+                }}
+            """
+        return f"""
+            QPushButton {{
+                background-color: transparent;
+                color: {COR_TEXTO_ESCURO};
+                font-size: 13px;
+                text-align: left;
+                padding: 12px 15px;
+                border-radius: 6px;
+                border: none;
+            }}
+            QPushButton:hover {{
+                background-color: #DFD7CE;
+            }}
+        """
+
+    def mudar_tela(self, indice: int):
+        self.area_conteudo.setCurrentIndex(indice)
+        for i, btn in enumerate(self.botoes_nav):
+            btn.setStyleSheet(self.estilo_botao_menu(i == indice))
+        if self.sessao is not None and hasattr(self, "btn_perfil"):
+            self.btn_perfil.setStyleSheet(self.estilo_botao_menu(False))
+
+        atual = self.area_conteudo.currentWidget()
+        if hasattr(atual, "recarregar_tudo"):
+            atual.recarregar_tudo()
+        if hasattr(atual, "carregar_atendimentos"):
+            atual.carregar_atendimentos()
+        if hasattr(atual, "carregar_combos"):
+            atual.carregar_combos()
+        if hasattr(atual, "carregar_servicos_lista"):
+            atual.carregar_servicos_lista()
+        if hasattr(atual, "atualizar_financeiro"):
+            atual.atualizar_financeiro()
+        if hasattr(atual, "carregar_produtos"):
+            atual.carregar_produtos()
+
+    def recarregar_telas(self):
+        atual = self.area_conteudo.currentWidget()
+        if hasattr(atual, "recarregar_tudo"):
+            atual.recarregar_tudo()
+        elif hasattr(self, "tela_dashboard"):
+            self.tela_dashboard.carregar_atendimentos()
+            self.tela_gerenciamento.recarregar_tudo()
+            self.tela_estoque.carregar_produtos()
+            self.tela_financeiro.atualizar_financeiro()
+
+    def closeEvent(self, event):
+        if self.servidor_p2p:
+            self.servidor_p2p.parar()
+        for b in self.bancos_por_modulo.values():
+            b.fechar_conexao()
+        super().closeEvent(event)
