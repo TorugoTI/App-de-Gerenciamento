@@ -82,7 +82,7 @@ class TelaDashboard(QWidget):
         self.aba_cadastros = TelaCadastroCentral(self.banco, atualizar_dashboard_callback=self.atualizar_dados_dashboard)
         self.aba_financeiro = TelaFinanceiro(self.banco)
         self.aba_estoque = TelaEstoque(self.banco)
-        self.tela_perfil = TelaPerfil(self.sessao, self.email, self.banco, self.cargo)
+        self.tela_perfil = TelaPerfil(self.sessao, self.banco)
         self.aba_configuracoes = self.tela_perfil 
 
         self.conteudo_central.addWidget(self.aba_dashboard)

@@ -38,7 +38,7 @@ class TelaPerfil(QWidget):
     sair_solicitado = pyqtSignal()
     modulos_atualizados = pyqtSignal()
 
-    def __init__(self, sessao: Sessao, banco: BancoDeDados):
+    def __init__(self, sessao: Sessao | None, banco: BancoDeDados):
         super().__init__()
         self.sessao = sessao
         self.banco = banco
@@ -54,6 +54,17 @@ class TelaPerfil(QWidget):
         titulo.setFont(QFont("Arial", 16, QFont.Weight.Bold))
         titulo.setStyleSheet(f"color: {COR_TEXTO_ESCURO};")
         lay.addWidget(titulo)
+
+        if self.sessao is None:
+            aviso = QLabel(
+                "Modo Demonstração ativo: faça login com uma conta para gerenciar planos, "
+                "sistemas habilitados, chave de recuperação, backup na nuvem e sincronização P2P."
+            )
+            aviso.setWordWrap(True)
+            aviso.setStyleSheet("color: #5C534E; font-size: 13px; padding: 12px;")
+            lay.addWidget(aviso)
+            lay.addStretch()
+            return
 
         # ---- Cartão: Conta & Sistemas ----
         c1 = self._cartao("Conta, Plano & Sistemas Habilitados")

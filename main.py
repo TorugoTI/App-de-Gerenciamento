@@ -1,6 +1,7 @@
 import logging
 import os
 import sys
+from pathlib import Path
 from PyQt6.QtWidgets import QApplication, QMessageBox
 from core import keystore
 from core.backup import ServicoBackup
@@ -69,8 +70,18 @@ def main():
         perfil = escolha[0]
         if perfil is None:
             janela = MenuPrincipalWindow(modo_demo=True)
+            sair_demo = [False]
+
+            def _sair_demo():
+                sair_demo[0] = True
+                janela.close()
+
+            janela.sair_da_conta.connect(_sair_demo)
             janela.show()
-            sys.exit(app.exec())
+            app.exec()
+            if not sair_demo[0]:
+                sys.exit(0)
+            continue
 
         if perfil.codigo_recuperacao_novo:
             DialogoCodigoRecuperacao(

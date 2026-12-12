@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (
 )
 
 from core import crypto
-from ui.components import BotaoPrincipal, COR_FUNDO_CREME, COR_TEXTO_ESCURO
+from ui.components import BotaoPrincipal, COR_BEGE_FUNDO, COR_TEXTO_ESCURO
 
 
 class DialogoCodigoRecuperacao(QDialog):
@@ -28,7 +28,7 @@ class DialogoCodigoRecuperacao(QDialog):
         self.chave = chave
         self.setWindowTitle("Chave Exclusiva do Cliente")
         self.setFixedSize(500, 390)
-        self.setStyleSheet(f"background-color: {COR_FUNDO_CREME};")
+        self.setStyleSheet(f"background-color: {COR_BEGE_FUNDO};")
         self._montar()
 
     def _montar(self):

@@ -1,4 +1,3 @@
-"""Janela principal do sistema multi-módulos."""
 from __future__ import annotations
 
 from PyQt6.QtCore import Qt, pyqtSignal
@@ -16,15 +15,15 @@ from PyQt6.QtWidgets import (
 )
 
 from core import sync_p2p
-from core.config import MODULOS_DISPONIVEIS
+from core.config import MODULOS_DISPONIVEIS, VERSAO_APP
 from core.paths import caminho_banco
 from core.sessao import Sessao
 from data.database import BancoDeDados
-from ui.cadastro_central import CadastroCentralWidget
-from ui.components import COR_CARD_BEGE, COR_FUNDO_CREME, COR_TEXTO_ESCURO
-from ui.dashboard import DashboardWidget
-from ui.estoque import EstoqueWidget
-from ui.financeiro import FinanceiroWidget
+from ui.cadastro_central import TelaCadastroCentral
+from ui.components import COR_BEGE_FUNDO, COR_TEXTO_ESCURO
+from ui.dashboard import TelaDashboard
+from ui.estoque import TelaEstoque
+from ui.financeiro import TelaFinanceiro
 from ui.gerenciamento_cadastros import GerenciamentoCadastrosWidget
 from ui.modulos.pessoal import ModuloPessoalWidget
 from ui.modulos.pilates import ModuloPilatesWidget
@@ -45,7 +44,7 @@ class MenuPrincipalWindow(QMainWindow):
 
         self.setWindowTitle("Sistema de Gestão Multi-Negócios")
         self.resize(1240, 740)
-        self.setStyleSheet(f"background-color: {COR_FUNDO_CREME};")
+        self.setStyleSheet(f"background-color: {COR_BEGE_FUNDO};")
 
         self.banco = self._obter_banco(self.modulo_atual)
         self._iniciar_servidor_p2p()
@@ -92,10 +91,29 @@ class MenuPrincipalWindow(QMainWindow):
         self.banco.restaurar_de_bytes(dados)
         self.recarregar_telas()
 
+    def _criar_dashboard(self) -> TelaDashboard:
+        perfil = getattr(self.sessao, "perfil", None)
+        email = (
+            getattr(self.sessao, "email", None)
+            or getattr(perfil, "email", None)
+            or ("demonstracao@local" if self.modo_demo else "usuario@local")
+        )
+        cargo = (
+            getattr(perfil, "cargo", None)
+            or ("Demonstração" if self.modo_demo else "Usuário")
+        )
+        return TelaDashboard(
+            self.banco,
+            email,
+            cargo,
+            VERSAO_APP,
+            sessao=self.sessao,
+        )
+
     def criar_menu_lateral(self):
         self.sidebar = QFrame()
         self.sidebar.setFixedWidth(250)
-        self.sidebar.setStyleSheet(f"background-color: {COR_CARD_BEGE}; border-right: 1px solid #D1C7BD;")
+        self.sidebar.setStyleSheet(f"background-color: {COR_BEGE_FUNDO}; border-right: 1px solid #D1C7BD;")
         self.layout_sidebar = QVBoxLayout(self.sidebar)
         self.layout_sidebar.setContentsMargins(15, 22, 15, 22)
         self.layout_sidebar.setSpacing(10)
@@ -106,7 +124,6 @@ class MenuPrincipalWindow(QMainWindow):
         lbl_logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.layout_sidebar.addWidget(lbl_logo)
 
-        # Seletor de Sistema / Módulo (aparece no modo demo ou quando o cliente tem 2+ sistemas)
         self.cb_seletor_sistema = QComboBox()
         self.cb_seletor_sistema.setStyleSheet(
             "background: white; color: #3A3530; font-weight: bold; padding: 7px; border: 1px solid #8CA485; border-radius: 6px;"
@@ -183,11 +200,11 @@ class MenuPrincipalWindow(QMainWindow):
         self.botoes_nav: list[QPushButton] = []
 
         if self.modulo_atual == "petshop":
-            self.tela_dashboard = DashboardWidget(self.banco)
-            self.tela_cadastros = CadastroCentralWidget(self.banco)
+            self.tela_dashboard = self._criar_dashboard()
+            self.tela_cadastros = TelaCadastroCentral(self.banco)
             self.tela_gerenciamento = GerenciamentoCadastrosWidget(self.banco)
-            self.tela_estoque = EstoqueWidget(self.banco)
-            self.tela_financeiro = FinanceiroWidget(self.banco)
+            self.tela_estoque = TelaEstoque(self.banco)
+            self.tela_financeiro = TelaFinanceiro(self.banco)
 
             telas = [
                 ("🏠  Início & Agenda", self.tela_dashboard),
@@ -206,7 +223,7 @@ class MenuPrincipalWindow(QMainWindow):
             self.tela_mod = ModuloPessoalWidget(self.banco, self.sessao)
             telas = [("💼  Contador Pessoal", self.tela_mod)]
         else:
-            self.tela_dashboard = DashboardWidget(self.banco)
+            self.tela_dashboard = self._criar_dashboard()
             telas = [("🏠  Início", self.tela_dashboard)]
 
         for idx, (rotulo, widget) in enumerate(telas):

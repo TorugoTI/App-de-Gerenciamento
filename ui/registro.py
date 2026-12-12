@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import (
 from core.config import MODULOS_DISPONIVEIS
 from core.contas import CodigoInvalido, PerfilUsuario, ServicoConta
 from core.firebase_rest import ErroFirebase
-from ui.components import BotaoPrincipal, COR_FUNDO_CREME, COR_TEXTO_ESCURO
+from ui.components import BotaoPrincipal, COR_BEGE_FUNDO, COR_TEXTO_ESCURO
 from ui.util import RodarTarefa
 
 
@@ -33,7 +33,7 @@ class TelaRegistro(QDialog):
         self._checks_modulos: dict[str, QCheckBox] = {}
         self.setWindowTitle("Criar Conta")
         self.setFixedSize(460, 560)
-        self.setStyleSheet(f"background-color: {COR_FUNDO_CREME};")
+        self.setStyleSheet(f"background-color: {COR_BEGE_FUNDO};")
         self._montar()
 
     def _montar(self):

@@ -18,8 +18,8 @@ from PyQt6.QtWidgets import (
 from core import crypto
 from core.contas import ChaveIndisponivel, PerfilUsuario, SemLicenca, ServicoConta
 from core.firebase_rest import ErroFirebase
-from ui.components import BotaoPrincipal, COR_FUNDO_CREME, COR_TEXTO_ESCURO
-from ui.recuperar_senha import TelaRecuperarSenha
+from ui.components import BotaoPrincipal, COR_BEGE_FUNDO, COR_TEXTO_ESCURO
+from ui.recuperar_senha import JanelaRecuperacao
 from ui.registro import TelaRegistro
 from ui.util import RodarTarefa
 
@@ -34,7 +34,7 @@ class TelaLogin(QDialog):
         self._tarefa: RodarTarefa | None = None
         self.setWindowTitle("Acesso ao Sistema Multi-Negócios")
         self.setFixedSize(430, 440)
-        self.setStyleSheet(f"background-color: {COR_FUNDO_CREME};")
+        self.setStyleSheet(f"background-color: {COR_BEGE_FUNDO};")
         self._montar()
 
     def _montar(self):
@@ -162,7 +162,7 @@ class TelaLogin(QDialog):
         dlg.exec()
 
     def _esqueci_senha(self):
-        TelaRecuperarSenha(self.servico.fb, self.txt_email.text().strip(), self).exec()
+        JanelaRecuperacao(self.servico.fb, self.txt_email.text().strip(), self).exec()
 
     def _entrar_demo(self):
         self.autenticado.emit(None)
