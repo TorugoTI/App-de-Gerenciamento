@@ -8,11 +8,14 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QMessageBox,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
+
+from packaging import version
 
 from core import sync_p2p
 from core.config import MODULOS_DISPONIVEIS, VERSAO_APP
@@ -150,12 +153,39 @@ class MenuPrincipalWindow(QMainWindow):
         self.layout_sidebar.addLayout(self.container_botoes_nav)
         self.layout_sidebar.addStretch()
 
-        if self.sessao is not None:
-            self.btn_perfil = QPushButton("👤  Conta, Sistemas & Backup")
-            self.btn_perfil.setStyleSheet(self.estilo_botao_menu(False))
-            self.btn_perfil.setCursor(Qt.CursorShape.PointingHandCursor)
-            self.btn_perfil.clicked.connect(self._abrir_perfil)
-            self.layout_sidebar.addWidget(self.btn_perfil)
+        self.btn_perfil = QPushButton("👤  Conta, Sistemas & Backup")
+        self.btn_perfil.setStyleSheet(self.estilo_botao_menu(False))
+        self.btn_perfil.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_perfil.clicked.connect(self._abrir_perfil)
+        self.layout_sidebar.addWidget(self.btn_perfil)
+
+        self.btn_atualizar = QPushButton("🔄  Verificar Atualizações")
+        self.btn_atualizar.setStyleSheet(self.estilo_botao_menu(False))
+        self.btn_atualizar.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_atualizar.clicked.connect(self._verificar_atualizacoes)
+        self.layout_sidebar.addWidget(self.btn_atualizar)
+
+        self.btn_sair_menu = QPushButton("🚪  Sair do Sistema")
+        self.btn_sair_menu.setStyleSheet(
+            """
+            QPushButton {
+                background-color: transparent;
+                color: #BA3C2A;
+                font-weight: bold;
+                font-size: 13px;
+                text-align: left;
+                padding: 12px 15px;
+                border-radius: 6px;
+                border: none;
+            }
+            QPushButton:hover {
+                background-color: #F5E6E3;
+            }
+            """
+        )
+        self.btn_sair_menu.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_sair_menu.clicked.connect(self.sair_da_conta.emit)
+        self.layout_sidebar.addWidget(self.btn_sair_menu)
 
         self.layout_principal.addWidget(self.sidebar)
 
@@ -235,23 +265,48 @@ class MenuPrincipalWindow(QMainWindow):
             self.container_botoes_nav.addWidget(btn)
             self.botoes_nav.append(btn)
 
+        self.tela_perfil = TelaPerfil(self.sessao, self.banco)
         if self.sessao is not None:
-            self.tela_perfil = TelaPerfil(self.sessao, self.banco)
             self.tela_perfil.banco_restaurado.connect(self.recarregar_telas)
             self.tela_perfil.sair_solicitado.connect(self.sair_da_conta.emit)
             self.tela_perfil.modulos_atualizados.connect(self._atualizar_opcoes_sistemas)
-            self.area_conteudo.addWidget(self.tela_perfil)
+        self.area_conteudo.addWidget(self.tela_perfil)
 
         self.mudar_tela(0)
 
     def _abrir_perfil(self):
-        if self.sessao is None:
+        idx_perfil = self.area_conteudo.indexOf(self.tela_perfil)
+        if idx_perfil < 0:
             return
-        idx_perfil = self.area_conteudo.count() - 1
         self.area_conteudo.setCurrentIndex(idx_perfil)
         for btn in self.botoes_nav:
             btn.setStyleSheet(self.estilo_botao_menu(False))
         self.btn_perfil.setStyleSheet(self.estilo_botao_menu(True))
+
+    def _verificar_atualizacoes(self):
+        if self.sessao is None or self.modo_demo:
+            QMessageBox.information(
+                self,
+                "Sistema",
+                f"Versão atual: {VERSAO_APP}\nVerificação remota de atualização disponível em conta autenticada.",
+            )
+            return
+        try:
+            dados = self.sessao.firebase.doc_get("app_config/versao")
+            if not dados:
+                QMessageBox.information(self, "Sistema", "Nenhuma informação de versão publicada.")
+                return
+            remota = str(dados.get("versao_recente", "")).lstrip("v")
+            if version.parse(remota) > version.parse(str(VERSAO_APP).lstrip("v")):
+                QMessageBox.information(
+                    self,
+                    "Atualização",
+                    f"Nova versão {remota} disponível (atual: {VERSAO_APP}).",
+                )
+            else:
+                QMessageBox.information(self, "Sistema", f"Você já está na versão mais recente ({VERSAO_APP}).")
+        except Exception as e:
+            QMessageBox.warning(self, "Atualização", f"Não foi possível verificar: {e}")
 
     def estilo_botao_menu(self, ativo: bool) -> str:
         if ativo:
@@ -286,7 +341,7 @@ class MenuPrincipalWindow(QMainWindow):
         self.area_conteudo.setCurrentIndex(indice)
         for i, btn in enumerate(self.botoes_nav):
             btn.setStyleSheet(self.estilo_botao_menu(i == indice))
-        if self.sessao is not None and hasattr(self, "btn_perfil"):
+        if hasattr(self, "btn_perfil"):
             self.btn_perfil.setStyleSheet(self.estilo_botao_menu(False))
 
         atual = self.area_conteudo.currentWidget()
