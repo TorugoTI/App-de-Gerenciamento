@@ -1,21 +1,30 @@
 from __future__ import annotations
 
+import secrets
+import string
+from datetime import datetime, timezone
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
+    QCheckBox,
     QComboBox,
+    QDialog,
+    QFormLayout,
     QFrame,
     QHBoxLayout,
     QLabel,
     QMainWindow,
     QMessageBox,
+    QLineEdit,
     QPushButton,
+    QSpinBox,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from packaging import version
+from PyQt6.QtWidgets import QApplication
 
 from core import sync_p2p
 from core.config import MODULOS_DISPONIVEIS, VERSAO_APP
@@ -165,6 +174,14 @@ class MenuPrincipalWindow(QMainWindow):
         self.btn_atualizar.clicked.connect(self._verificar_atualizacoes)
         self.layout_sidebar.addWidget(self.btn_atualizar)
 
+        self.btn_gerar_convite = None
+        if self.sessao and not self.modo_demo and (self.sessao.email or "").lower() == "victor.ti.pereira@gmail.com":
+            self.btn_gerar_convite = QPushButton("🎟️  Gerar Convites (Admin)")
+            self.btn_gerar_convite.setStyleSheet(self.estilo_botao_menu(False))
+            self.btn_gerar_convite.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.btn_gerar_convite.clicked.connect(self._abrir_gerador_convites)
+            self.layout_sidebar.addWidget(self.btn_gerar_convite)
+
         self.btn_sair_menu = QPushButton("🚪  Sair do Sistema")
         self.btn_sair_menu.setStyleSheet(
             """
@@ -283,6 +300,13 @@ class MenuPrincipalWindow(QMainWindow):
             btn.setStyleSheet(self.estilo_botao_menu(False))
         self.btn_perfil.setStyleSheet(self.estilo_botao_menu(True))
 
+
+    def _abrir_gerador_convites(self):
+        if not self.sessao or self.modo_demo:
+            return
+        dlg = DialogoGerarConviteAdmin(self.sessao.firebase, self)
+        dlg.exec()
+
     def _verificar_atualizacoes(self):
         if self.sessao is None or self.modo_demo:
             QMessageBox.information(
@@ -374,3 +398,89 @@ class MenuPrincipalWindow(QMainWindow):
         for b in self.bancos_por_modulo.values():
             b.fechar_conexao()
         super().closeEvent(event)
+
+_ALFABETO_CONVITE = "".join(c for c in string.ascii_uppercase + string.digits if c not in "O0I1L")
+
+
+class DialogoGerarConviteAdmin(QDialog):
+    def __init__(self, fb, parent=None):
+        super().__init__(parent)
+        self.fb = fb
+        self.setWindowTitle("Gerar Código de Convite (Admin)")
+        self.resize(440, 290)
+        self.setStyleSheet(f"background-color: {COR_BEGE_FUNDO}; color: {COR_TEXTO_ESCURO};")
+        self._montar()
+
+    def _montar(self):
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 18, 18, 18)
+        lay.setSpacing(10)
+
+        form = QFormLayout()
+        self.cb_plano = QComboBox()
+        self.cb_plano.addItem("Plano Especial / Multi-Sistemas", "multi")
+        self.cb_plano.addItem("Plano Individual (1 Sistema)", "simples")
+        self.cb_plano.currentIndexChanged.connect(self._ao_mudar_plano)
+
+        self.cb_modulo = QComboBox()
+        for k, nome in MODULOS_DISPONIVEIS.items():
+            self.cb_modulo.addItem(nome, k)
+
+        self.spin_max = QSpinBox()
+        self.spin_max.setRange(1, len(MODULOS_DISPONIVEIS))
+        self.spin_max.setValue(len(MODULOS_DISPONIVEIS))
+
+        self.txt_nota = QLineEdit()
+        self.txt_nota.setPlaceholderText("Ex: Cliente / Conta Admin")
+
+        form.addRow("Plano:", self.cb_plano)
+        form.addRow("Módulo inicial:", self.cb_modulo)
+        form.addRow("Máx. sistemas:", self.spin_max)
+        form.addRow("Observação:", self.txt_nota)
+        lay.addLayout(form)
+
+        self.chk_copiar = QCheckBox("Copiar código automaticamente")
+        self.chk_copiar.setChecked(True)
+        lay.addWidget(self.chk_copiar)
+
+        self.txt_codigo_gerado = QLineEdit()
+        self.txt_codigo_gerado.setReadOnly(True)
+        self.txt_codigo_gerado.setPlaceholderText("Código gerado aparecerá aqui")
+        lay.addWidget(self.txt_codigo_gerado)
+
+        btn_gerar = QPushButton("Gerar e Salvar no Firestore")
+        btn_gerar.clicked.connect(self._gerar)
+        lay.addWidget(btn_gerar)
+        self._ao_mudar_plano()
+
+    def _ao_mudar_plano(self):
+        eh_multi = self.cb_plano.currentData() == "multi"
+        self.spin_max.setEnabled(eh_multi)
+        self.spin_max.setValue(len(MODULOS_DISPONIVEIS) if eh_multi else 1)
+        self.cb_modulo.setEnabled(not eh_multi)
+
+    def _gerar(self):
+        bruto = "".join(secrets.choice(_ALFABETO_CONVITE) for _ in range(16))
+        formatado = "-".join(bruto[i:i + 4] for i in range(0, 16, 4))
+        plano = self.cb_plano.currentData()
+        max_s = self.spin_max.value() if plano == "multi" else 1
+        modulo = "multi" if plano == "multi" else self.cb_modulo.currentData()
+
+        try:
+            self.fb.doc_set(f"convites/{bruto}", {
+                "usado": False,
+                "plano": plano,
+                "modulo": modulo,
+                "max_sistemas": max_s,
+                "modulos_permitidos": list(MODULOS_DISPONIVEIS.keys()),
+                "nota": self.txt_nota.text().strip(),
+                "criado_em": datetime.now(timezone.utc).isoformat(),
+            })
+        except Exception as e:
+            QMessageBox.warning(self, "Erro", f"Não foi possível salvar o convite: {e}")
+            return
+
+        self.txt_codigo_gerado.setText(formatado)
+        if self.chk_copiar.isChecked():
+            QApplication.clipboard().setText(formatado)
+        QMessageBox.information(self, "Convite criado", f"Código gerado: {formatado}")

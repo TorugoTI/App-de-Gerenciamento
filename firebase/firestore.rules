@@ -6,53 +6,58 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Convites: gerados SÓ pelo administrador (ferramenta admin/painel_admin.py,
-    // que ignora estas regras). O cliente só pode ler UM convite pelo código
-    // exato (80 bits, impossível de adivinhar) e marcá-lo como usado.
-    match /convites/{codigo} {
-      allow get: if logado();
-      allow list: if false;
-      allow create, delete: if false;
-      allow update: if logado()
-        && resource.data.usado == false
-        && request.resource.data.usado == true
-        && request.resource.data.usado_por == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['usado', 'usado_por', 'usado_em', 'email']);
+    function eh_admin() {
+      return logado()
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() == "victor.ti.pereira@gmail.com";
     }
 
-    // Perfil: só nasce junto com um convite válido, na mesma operação atômica.
+    match /convites/{codigo} {
+      allow get: if true;
+      allow list: if eh_admin();
+      allow create, delete: if eh_admin();
+      allow update: if eh_admin()
+        || (
+          logado()
+          && resource.data.usado == false
+          && request.resource.data.usado == true
+          && request.resource.data.usado_por == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['usado', 'usado_por', 'usado_em', 'email'])
+        );
+    }
+
     match /usuarios/{uid} {
-      allow get: if logado() && request.auth.uid == uid;
-      allow list, delete: if false;
+      allow get: if logado() && (request.auth.uid == uid || eh_admin());
+      allow list: if eh_admin();
+      allow delete: if eh_admin();
       allow create: if logado() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(
-             ['email', 'codigo', 'modulo', 'criado_em', 'chave_embrulhada', 'chave_check'])
+        && request.resource.data.keys().hasOnly([
+             'email', 'codigo', 'modulo', 'modulos_habilitados',
+             'plano', 'max_sistemas', 'is_admin', 'criado_em',
+             'chave_embrulhada', 'chave_check'
+           ])
         && request.resource.data.keys().hasAll(['email', 'codigo', 'modulo', 'criado_em'])
         && request.resource.data.email.lower() == request.auth.token.email.lower()
         && get(/databases/$(database)/documents/convites/$(request.resource.data.codigo)).data.usado == false
         && getAfter(/databases/$(database)/documents/convites/$(request.resource.data.codigo)).data.usado_por == uid
-        && request.resource.data.modulo ==
-             get(/databases/$(database)/documents/convites/$(request.resource.data.codigo)).data.modulo;
-      // o cliente só pode trocar a chave embrulhada (ex.: após mudar a senha)
+        && (
+          request.resource.data.modulo == get(/databases/$(database)/documents/convites/$(request.resource.data.codigo)).data.modulo
+          || get(/databases/$(database)/documents/convites/$(request.resource.data.codigo)).data.plano == "multi"
+        );
       allow update: if logado() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['chave_embrulhada', 'chave_check']);
+             .hasOnly(['chave_embrulhada', 'chave_check', 'modulos_habilitados', 'modulo', 'is_admin']);
     }
 
-    // Backups (já chegam criptografados): cada conta só acessa os próprios,
-    // e só se tiver perfil (ou seja, se passou por um convite).
     match /backups/{uid}/{resto=**} {
       allow read, write: if logado() && request.auth.uid == uid
         && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
     }
 
-    // Versão atual do app (publicada pelo administrador).
     match /app_config/{id} {
       allow read: if true;
-      allow write: if false;
+      allow write: if eh_admin();
     }
-
-    // Tudo o mais (inclusive admin_notas) é negado por padrão.
   }
 }

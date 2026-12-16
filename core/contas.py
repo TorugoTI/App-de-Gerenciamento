@@ -57,7 +57,7 @@ class ServicoConta:
         cod = normalizar_codigo(codigo)
         if len(cod) != 16:
             raise CodigoInvalido("Código de convite deve ter 16 caracteres.")
-        conv = self.fb.doc_get(f"convites/{cod}")
+        conv = self.fb.doc_get(f"convites/{cod}", autenticado=False)
         if not conv or conv.get("usado") is not False:
             raise CodigoInvalido("Código inexistente ou já utilizado.")
         return conv

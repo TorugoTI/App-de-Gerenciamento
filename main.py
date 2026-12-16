@@ -55,7 +55,7 @@ def main():
     erro_config = None
     try:
         cfg = carregar_config()
-        firebase = FirebaseClient(cfg.api_key, cfg.project_id)
+        firebase = FirebaseClient(cfg)
         servico_conta = ServicoConta(firebase)
     except ConfigAusente as e:
         erro_config = str(e)
