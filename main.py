@@ -47,8 +47,28 @@ def _backup_automatico(janela: MenuPrincipalWindow, sessao: Sessao) -> None:
     tarefa.start()
 
 
+def _executar_demo(app: QApplication) -> bool:
+    janela = MenuPrincipalWindow(modo_demo=True)
+    sair_demo = [False]
+
+    def _sair_demo():
+        sair_demo[0] = True
+        janela.close()
+
+    janela.sair_da_conta.connect(_sair_demo)
+    janela.show()
+    app.exec()
+    return sair_demo[0]
+
+
 def main():
     app = QApplication(sys.argv)
+    modo_demo_direto = "--demo" in sys.argv or os.environ.get("PSC_DEMO") == "1"
+
+    if modo_demo_direto:
+        while True:
+            if not _executar_demo(app):
+                sys.exit(0)
 
     firebase = None
     servico_conta = None
@@ -69,20 +89,10 @@ def main():
 
         perfil = escolha[0]
         if perfil is None:
-            janela = MenuPrincipalWindow(modo_demo=True)
-            sair_demo = [False]
-
-            def _sair_demo():
-                sair_demo[0] = True
-                janela.close()
-
-            janela.sair_da_conta.connect(_sair_demo)
-            janela.show()
-            app.exec()
-            if not sair_demo[0]:
+            if not _executar_demo(app):
                 sys.exit(0)
             continue
-
+        
         if perfil.codigo_recuperacao_novo:
             DialogoCodigoRecuperacao(
                 perfil.codigo_recuperacao_novo,
