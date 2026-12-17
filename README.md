@@ -21,3 +21,16 @@ pip install -r requirements.txt
 cp config/firebase_public.example.json config/firebase_public.json
 python main.py
 ```
+
+
+## Cliente Multiplataforma (Expo + React Native + Web) — `app-expo/`
+O diretório `app-expo/` contém a interface em **React Native + Expo + React Native Web** com suporte a **Android**, **iOS** e **Web** (ideal para portfólio com **Modo Demo**).
+
+### Como rodar
+```bash
+cd app-expo
+npm install
+npm run web      # Abre no navegador (Web / Portfólio)
+npm run android  # Abre no emulador/dispositivo Android
+npm run ios      # Abre no simulador/dispositivo iOS (macOS)
+```

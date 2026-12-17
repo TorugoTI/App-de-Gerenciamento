@@ -366,13 +366,14 @@ class MenuPrincipalWindow(QMainWindow):
         for i, btn in enumerate(self.botoes_nav):
             btn.setStyleSheet(self.estilo_botao_menu(i == indice))
         if hasattr(self, "btn_perfil"):
-            self.btn_perfil.setStyleSheet(self.estilo_botao_menu(False))
+            eh_perfil = self.area_conteudo.widget(indice) is self.tela_perfil
+            self.btn_perfil.setStyleSheet(self.estilo_botao_menu(eh_perfil))
 
         atual = self.area_conteudo.currentWidget()
         if hasattr(atual, "recarregar_tudo"):
             atual.recarregar_tudo()
-        if hasattr(atual, "carregar_atendimentos"):
-            atual.carregar_atendimentos()
+        if hasattr(atual, "atualizar_dados_dashboard"):
+            atual.atualizar_dados_dashboard()
         if hasattr(atual, "carregar_combos"):
             atual.carregar_combos()
         if hasattr(atual, "carregar_servicos_lista"):
@@ -387,7 +388,7 @@ class MenuPrincipalWindow(QMainWindow):
         if hasattr(atual, "recarregar_tudo"):
             atual.recarregar_tudo()
         elif hasattr(self, "tela_dashboard"):
-            self.tela_dashboard.carregar_atendimentos()
+            self.tela_dashboard.atualizar_dados_dashboard()
             self.tela_gerenciamento.recarregar_tudo()
             self.tela_estoque.carregar_produtos()
             self.tela_financeiro.atualizar_financeiro()

@@ -417,6 +417,50 @@ class BancoDeDados:
             self.criar_tabelas_padrao()
             self.inicializar_servicos_padrao()
 
+    def _aplicar_estado_remoto_no_banco(self, remoto: dict | None):
+        if not remoto or not self.banco or not self.banco.conexao:
+            return
+        itens = remoto.get("atendimentos")
+        if not isinstance(itens, list):
+            return
+
+        cursor = self.banco.conexao.cursor()
+        try:
+            ids_remotos = []
+            for item in itens:
+                if not isinstance(item, dict) or item.get("id") is None:
+                    continue
+                atend_id = item["id"]
+                ids_remotos.append(atend_id)
+
+                if "forma_pagamento" in item:
+                    cursor.execute(
+                        "UPDATE atendimentos SET forma_pagamento = ? WHERE id = ?",
+                        (item.get("forma_pagamento"), atend_id),
+                    )
+                if "status" in item and item.get("status"):
+                    cursor.execute(
+                        "UPDATE atendimentos SET status = ? WHERE id = ?",
+                        (item.get("status"), atend_id),
+                    )
+
+            if ids_remotos:
+                placeholders = ",".join("?" for _ in ids_remotos)
+                cursor.execute(
+                    f"""
+                    UPDATE atendimentos
+                    SET status = 'Concluído'
+                    WHERE id NOT IN ({placeholders})
+                      AND (status IS NULL OR status = '' OR status != 'Concluído')
+                    """,
+                    ids_remotos,
+                )
+
+            self.banco.conexao.commit()
+        except Exception as e:
+            self.banco.conexao.rollback()
+            print(f"[SYNC APLICAR SQL IGNORADO] {e}")
+
     def fechar_conexao(self):
         if self.conexao:
             self.conexao.close()

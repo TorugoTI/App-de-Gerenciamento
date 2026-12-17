@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "App-Controle Multi",
+    "slug": "app-controle-multi",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "App-Controle Multi (Demo & Portfólio)"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.victorti.appcontrolemulti"
+    },
+    "android": {
+      "package": "com.victorti.appcontrolemulti",
+      "adaptiveIcon": {
+        "backgroundColor": "#0f172a"
+      }
+    }
+  }
+}
