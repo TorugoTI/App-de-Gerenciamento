@@ -1,6 +1,5 @@
-"""Tela de login: entrar com e-mail/senha, criar conta com convite ou modo demonstração."""
 from __future__ import annotations
-
+from core.sessao_local import carregar_email_sessao, salvar_email_sessao
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
@@ -50,7 +49,9 @@ class TelaLogin(QDialog):
 
         self.txt_email = QLineEdit()
         self.txt_email.setPlaceholderText("E-mail")
-        self.txt_email.setStyleSheet("background: white; color: #3A3530; padding: 10px; border: 1px solid #D1C7BD; border-radius: 6px;")
+        self.txt_email.setStyleSheet(
+            "background: white; color: #3A3530; padding: 10px; border: 1px solid #D1C7BD; border-radius: 6px;"
+        )
 
         self.txt_senha = QLineEdit()
         self.txt_senha.setPlaceholderText("Senha")
@@ -60,6 +61,11 @@ class TelaLogin(QDialog):
 
         lay.addWidget(self.txt_email)
         lay.addWidget(self.txt_senha)
+
+        sessao = carregar_email_sessao()
+        if sessao.get("email"):
+            self.txt_email.setText(sessao["email"])
+            self.txt_senha.setFocus()
 
         self.lbl_erro = QLabel(self.erro_config or "")
         self.lbl_erro.setWordWrap(True)
@@ -111,6 +117,11 @@ class TelaLogin(QDialog):
     def _entrou(self, perfil: PerfilUsuario):
         self.btn_entrar.setEnabled(True)
         self.btn_entrar.setText("Entrar")
+        refresh_token = (
+            getattr(perfil, "refresh_token", None)
+            or getattr(getattr(self.servico, "fb", None), "refresh_token", None)
+        )
+        salvar_email_sessao(perfil.email, refresh_token=refresh_token, lembrar_sessao=True)
         self.autenticado.emit(perfil)
         self.accept()
 

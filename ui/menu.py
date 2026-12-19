@@ -1,5 +1,5 @@
 from __future__ import annotations
-
+from core.atualizador import baixar_e_substituir_launcher
 import secrets
 import string
 from datetime import datetime, timezone
@@ -321,16 +321,39 @@ class MenuPrincipalWindow(QMainWindow):
                 QMessageBox.information(self, "Sistema", "Nenhuma informação de versão publicada.")
                 return
             remota = str(dados.get("versao_recente", "")).lstrip("v")
-            if version.parse(remota) > version.parse(str(VERSAO_APP).lstrip("v")):
-                QMessageBox.information(
-                    self,
-                    "Atualização",
-                    f"Nova versão {remota} disponível (atual: {VERSAO_APP}).",
-                )
-            else:
+            if version.parse(remota) <= version.parse(str(VERSAO_APP).lstrip("v")):
                 QMessageBox.information(self, "Sistema", f"Você já está na versão mais recente ({VERSAO_APP}).")
+                return
+
+            url = str(dados.get("url_download", "")).strip()
+            sha = str(dados.get("sha256", "")).strip()
+            if not url:
+                QMessageBox.warning(self, "Atualização", "URL de download não configurada em app_config/versao.")
+                return
+
+            resp = QMessageBox.question(
+                self,
+                "Atualização disponível",
+                f"Nova versão {remota} disponível (atual: {VERSAO_APP}).\n\nDeseja baixar e substituir o aplicativo agora?",
+            )
+            if resp != QMessageBox.StandardButton.Yes:
+                return
+
+            if self.servidor_p2p:
+                self.servidor_p2p.parar()
+                self.servidor_p2p = None
+            for b in self.bancos_por_modulo.values():
+                b.fechar_conexao()
+
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            try:
+                baixar_e_substituir_launcher(url, sha)
+            finally:
+                QApplication.restoreOverrideCursor()
+        except SystemExit:
+            raise
         except Exception as e:
-            QMessageBox.warning(self, "Atualização", f"Não foi possível verificar: {e}")
+            QMessageBox.warning(self, "Atualização", f"Não foi possível atualizar: {e}")
 
     def estilo_botao_menu(self, ativo: bool) -> str:
         if ativo:

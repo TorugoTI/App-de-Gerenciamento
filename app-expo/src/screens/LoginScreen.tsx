@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -14,38 +14,42 @@ export interface SessaoLoginExpo {
   email: string;
   uid: string;
   idToken: string;
-  codigoUsuario: string;
+  refreshToken?: string;
 }
 
 interface LoginScreenProps {
   onLoginSuccess: (sessao: SessaoLoginExpo) => void;
   onPressConvite?: () => void;
   onPressEsqueciSenha?: () => void;
+  onPressDemo?: () => void;
+  emailInicial?: string;
 }
 
-type EnvMap = Record<string, string | undefined>;
-const env: EnvMap =
-  (globalThis as { process?: { env?: EnvMap } }).process?.env ?? {};
-const API_KEY = env.EXPO_PUBLIC_SYNC_API_KEY ?? '';
+import { ENV } from '../config/env';
+
+const API_KEY = ENV.SYNC_API_KEY;
 
 export function LoginScreen({
   onLoginSuccess,
   onPressConvite,
   onPressEsqueciSenha,
+  onPressDemo,
+  emailInicial = '',
 }: LoginScreenProps) {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(emailInicial);
   const [senha, setSenha] = useState('');
-  const [codigoUsuario, setCodigoUsuario] = useState('');
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(false);
+
+  useEffect(() => {
+    if (emailInicial && !email) {
+      setEmail(emailInicial);
+    }
+  }, [emailInicial, email]);
 
   const handleEntrar = async () => {
     if (!email.trim() || !senha.trim()) {
       setErro('Informe e-mail e senha para entrar.');
-      return;
-    }
-    if (!codigoUsuario.trim()) {
-      setErro('Informe seu código secreto/chave para sincronizar.');
       return;
     }
     if (!API_KEY) {
@@ -73,7 +77,11 @@ export function LoginScreen({
       const data = await resp.json();
       if (!resp.ok) {
         const codigoErro = data?.error?.message || 'INVALID_LOGIN_CREDENTIALS';
-        if (codigoErro.includes('INVALID_LOGIN_CREDENTIALS') || codigoErro.includes('INVALID_PASSWORD') || codigoErro.includes('EMAIL_NOT_FOUND')) {
+        if (
+          codigoErro.includes('INVALID_LOGIN_CREDENTIALS') ||
+          codigoErro.includes('INVALID_PASSWORD') ||
+          codigoErro.includes('EMAIL_NOT_FOUND')
+        ) {
           setErro('E-mail ou senha incorretos.');
         } else {
           setErro(`Falha ao entrar (${codigoErro}).`);
@@ -85,7 +93,7 @@ export function LoginScreen({
         email: data.email || email.trim(),
         uid: data.localId,
         idToken: data.idToken,
-        codigoUsuario: codigoUsuario.trim(),
+        refreshToken: data.refreshToken,
       });
     } catch {
       setErro('Sem conexão com o servidor de autenticação.');
@@ -121,17 +129,7 @@ export function LoginScreen({
           value={senha}
           onChangeText={setSenha}
           editable={!carregando}
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Código de sincronização (chave do backup)"
-          placeholderTextColor="#8B857B"
-          autoCapitalize="none"
-          secureTextEntry
-          value={codigoUsuario}
-          onChangeText={setCodigoUsuario}
-          editable={!carregando}
+          onSubmitEditing={handleEntrar}
         />
 
         {erro ? <Text style={styles.erro}>{erro}</Text> : null}
@@ -157,6 +155,18 @@ export function LoginScreen({
             <Text style={styles.link}>Esqueci minha senha</Text>
           </TouchableOpacity>
         </View>
+
+        {onPressDemo ? (
+          <TouchableOpacity
+            style={[styles.btnDemo, carregando && styles.btnDesabilitado]}
+            onPress={onPressDemo}
+            disabled={carregando}
+          >
+            <Text style={styles.btnDemoTexto}>
+              Entrar em Modo Demonstração (todos os sistemas)
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     </KeyboardAvoidingView>
   );
@@ -207,6 +217,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 10,
   },
+  btnDemo: {
+    backgroundColor: '#D1C7BD',
+    borderRadius: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    marginTop: 14,
+  },
   btnDesabilitado: {
     opacity: 0.7,
   },
@@ -214,6 +232,12 @@ const styles = StyleSheet.create({
     color: '#2F2D29',
     fontSize: 15,
     fontWeight: '700',
+  },
+  btnDemoTexto: {
+    color: '#3A3530',
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
   },
   linksRow: {
     flexDirection: 'row',

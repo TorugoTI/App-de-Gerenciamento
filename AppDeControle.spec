@@ -4,7 +4,7 @@ from PyInstaller.utils.hooks import collect_submodules
 
 datas = [('ui/assets', 'ui/assets')]
 if os.path.exists('config/firebase_public.json'):
-    datas.append(('config/firebase_public.json', 'config'))
+  datas.append(('config/firebase_public.json', 'config'))
 
 hiddenimports = ['keyring.backends.Windows'] + collect_submodules('ui')
 

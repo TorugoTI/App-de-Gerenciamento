@@ -1,12 +1,10 @@
+import { MODULOS_DEMO } from '../mocks/demoData';
 import { DadosModulo, ModuloId } from '../types/modulos';
+import { ENV } from '../config/env';
 
-type EnvMap = Record<string, string | undefined>;
-const env: EnvMap =
-  (globalThis as { process?: { env?: EnvMap } }).process?.env ?? {};
-
-const API_KEY = env.EXPO_PUBLIC_SYNC_API_KEY ?? '';
-const PROJECT_ID = env.EXPO_PUBLIC_SYNC_PROJECT_ID ?? '';
-const COLLECTION = env.EXPO_PUBLIC_SYNC_NS ?? 'state_vault';
+const API_KEY = ENV.SYNC_API_KEY;
+const PROJECT_ID = ENV.SYNC_PROJECT_ID;
+const COLLECTION = ENV.SYNC_NS;
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -50,25 +48,7 @@ async function derivarChave(
   );
 }
 
-async function criptografar(texto: string, codigoUsuario: string) {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const key = await derivarChave(codigoUsuario, salt);
-  const cipher = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv: iv as unknown as BufferSource },
-    key,
-    enc.encode(texto)
-  );
-
-  return {
-    v: 1,
-    salt: bytesToBase64(salt),
-    iv: bytesToBase64(iv),
-    ct: bytesToBase64(new Uint8Array(cipher)),
-  };
-}
-
-async function descriptografar(
+async function descriptografarEnvelope(
   envelope: { salt: string; iv: string; ct: string },
   codigoUsuario: string
 ): Promise<string> {
@@ -84,9 +64,14 @@ async function descriptografar(
   return dec.decode(plain);
 }
 
-function docUrl(uid: string, modulo: ModuloId): string {
+function vaultDocUrl(uid: string, modulo: ModuloId): string {
   const docId = encodeURIComponent(`${uid}__${modulo}`);
   return `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${COLLECTION}/${docId}?key=${API_KEY}`;
+}
+
+function backupVersoesUrl(uid: string, modulo: ModuloId): string {
+  const parent = `projects/${PROJECT_ID}/databases/(default)/documents/backups/${uid}/modulos/${modulo}`;
+  return `https://firestore.googleapis.com/v1/${parent}/versoes?key=${API_KEY}`;
 }
 
 export async function carregarDadosModulo(
@@ -95,38 +80,53 @@ export async function carregarDadosModulo(
   codigoUsuario: string,
   idToken?: string
 ): Promise<DadosModulo> {
+  if (uid === 'demo' || uid === 'default') {
+    return MODULOS_DEMO[modulo];
+  }
+
   if (!API_KEY || !PROJECT_ID) {
     throw new Error('Configuração de sincronização não encontrada no ambiente.');
   }
   if (!codigoUsuario.trim()) {
-    throw new Error('Informe seu código de usuário para descriptografar os dados.');
+    throw new Error('Informe sua chave/código único de usuário para descriptografar os dados.');
   }
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (idToken) headers.Authorization = `Bearer ${idToken}`;
 
-  const resp = await fetch(docUrl(uid, modulo), { headers });
-  if (resp.status === 404) {
+  // 1) Tenta ler o cofre direto (state_vault/{uid}__{modulo})
+  const resp = await fetch(vaultDocUrl(uid, modulo), { headers });
+  if (resp.ok) {
+    const json = await resp.json();
+    const envelopeRaw = json?.fields?.payload?.stringValue;
+    if (envelopeRaw) {
+      const envelope = JSON.parse(envelopeRaw);
+      const decrypted = await descriptografarEnvelope(envelope, codigoUsuario.trim());
+      return JSON.parse(decrypted) as DadosModulo;
+    }
+  }
+
+  // 2) Se não houver doc em state_vault, verifica se existe trilha de backup do .exe
+  if (resp.status === 404 || resp.status === 403) {
+    const bResp = await fetch(backupVersoesUrl(uid, modulo), { headers });
+    if (bResp.ok) {
+      const bJson = await bResp.json();
+      const docs = Array.isArray(bJson?.documents) ? bJson.documents : [];
+      if (docs.length > 0) {
+        throw new Error(
+          'Backup do .exe encontrado na nuvem (formato PSC2/AES-GCM). Use a chave única do cliente no app desktop ou exporte um snapshot compatível para state_vault.'
+        );
+      }
+    }
     return {
       id: modulo,
       nome: modulo,
-      descricao: 'Nenhum registro remoto encontrado ainda.',
+      descricao: 'Nenhum registro remoto encontrado ainda para esta conta.',
       corTema: '#8CA485',
       indicadores: [],
       atividadesRecentes: [],
     } as DadosModulo;
   }
-  if (!resp.ok) {
-    throw new Error(`Falha ao consultar dados remotos (${resp.status}).`);
-  }
 
-  const json = await resp.json();
-  const envelopeRaw = json?.fields?.payload?.stringValue;
-  if (!envelopeRaw) {
-    throw new Error('Documento remoto sem envelope válido.');
-  }
-
-  const envelope = JSON.parse(envelopeRaw);
-  const decrypted = await descriptografar(envelope, codigoUsuario.trim());
-  return JSON.parse(decrypted) as DadosModulo;
+  throw new Error(`Falha ao consultar dados remotos (${resp.status}).`);
 }
