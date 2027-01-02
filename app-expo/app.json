@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "AppDeGerenciamento",
+    "slug": "app-de-gerenciamento",
+    "version": "2.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "AppDeGerenciamento",
+      "shortName": "AppDeGerenciamento",
+      "favicon": "./assets/favicon.png",
+      "backgroundColor": "#F1F5F9",
+      "themeColor": "#0D9488"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.victorti.appdegerenciamento",
+      "icon": "./assets/icon.png"
+    },
+    "android": {
+      "package": "com.victorti.appcontrolemulti",
+      "icon": "./assets/icon.png",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0F172A"
+      }
+    }
+  }
+}

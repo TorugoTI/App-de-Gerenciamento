@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logado() {
+      return request.auth != null;
+    }
+
+    function eh_admin() {
+      return logado()
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() == "admin@seu-dominio.com";
+    }
+
+    match /convites/{codigo} {
+      allow get: if true;
+      allow list: if eh_admin();
+      allow create, delete: if eh_admin();
+      allow update: if eh_admin()
+        || (
+          logado()
+          && resource.data.usado == false
+          && request.resource.data.usado == true
+          && request.resource.data.usado_por == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['usado', 'usado_por', 'usado_em', 'email'])
+        );
+    }
+
+    match /usuarios/{uid} {
+      allow get: if logado() && (request.auth.uid == uid || eh_admin());
+      allow list: if eh_admin();
+      allow delete: if eh_admin();
+      allow create: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly([
+             'email', 'codigo', 'modulo', 'modulos_habilitados',
+             'plano', 'max_sistemas', 'is_admin', 'criado_em',
+             'chave_embrulhada', 'chave_check'
+           ])
+        && request.resource.data.keys().hasAll(['email', 'codigo', 'modulo', 'criado_em'])
+        && request.resource.data.email.lower() == request.auth.token.email.lower()
+        && get(/databases/$(database)/documents/convites/$(request.resource.data.codigo)).data.usado == false
+        && getAfter(/databases/$(database)/documents/convites/$(request.resource.data.codigo)).data.usado_por == uid
+        && (
+          request.resource.data.modulo == get(/databases/$(database)/documents/convites/$(request.resource.data.codigo)).data.modulo
+          || get(/databases/$(database)/documents/convites/$(request.resource.data.codigo)).data.plano == "multi"
+        );
+      allow update: if logado() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['chave_embrulhada', 'chave_check', 'modulos_habilitados', 'modulo', 'is_admin']);
+    }
+
+    match /backups/{uid}/{resto=**} {
+      allow read, write: if logado() && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+    }
+
+    match /sync_items/{uid}/{resto=**} {
+      allow read, write: if logado() && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+    }
+
+    match /state_vault/{docId} {
+      allow read, write: if logado()
+        && docId.matches('^' + request.auth.uid + '__.*')
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+    }
+
+    match /app_config/{id} {
+      allow read: if true;
+      allow write: if eh_admin();
+    }
+  }
+}
